@@ -21,7 +21,13 @@ function weatherInfo(code: number, isDay: boolean): { icon: string; label: strin
   return { icon: "🌡️", label: "—" };
 }
 
-const DEFAULTS = { lat: 55.7558, lon: 37.6173, city: "Москва" };
+const DEFAULTS = {
+  lat: 55.7558,
+  lon: 37.6173,
+  city: "Москва",
+  showDetails: true,
+  showForecast: true,
+};
 
 export function WeatherWidget({ widget, size }: WidgetProps) {
   const s = { ...DEFAULTS, ...(widget.settings ?? {}) };
@@ -74,14 +80,14 @@ export function WeatherWidget({ widget, size }: WidgetProps) {
         </div>
         <div className="weather-icon">{info.icon}</div>
       </div>
-      {size !== "small" && (
+      {size !== "small" && s.showDetails && (
         <div className="weather-details">
           <span>Ощущается {Math.round(data.feels)}°</span>
           <span>Влажность {Math.round(data.humidity)}%</span>
           <span>Ветер {Math.round(data.wind)} м/с</span>
         </div>
       )}
-      {size === "large" && (
+      {size === "large" && s.showForecast && (
         <div className="weather-daily">
           {data.daily.slice(0, 4).map((d) => {
             const di = weatherInfo(d.code, true);

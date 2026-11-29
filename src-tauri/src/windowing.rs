@@ -1,7 +1,8 @@
 use crate::store::{self, Theme, Widget};
 use crate::{platform, AppState};
 use tauri::{
-    AppHandle, Emitter, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder,
 };
 
 pub fn label(id: &str) -> String {
@@ -45,15 +46,20 @@ pub fn open_settings(app: &AppHandle, select: Option<&str>) -> Result<(), String
             WebviewUrl::App("index.html#settings".into()),
         )
         .title("MacWidgets")
-        .inner_size(1120.0, 780.0)
-        .min_inner_size(900.0, 620.0)
-        .center()
+        .inner_size(1240.0, 820.0)
+        .min_inner_size(980.0, 640.0)
+        .decorations(false)
         .build()
         .map_err(|e| e.to_string())?;
         if let Some(hwnd) = platform::hwnd_of(&win) {
             platform::init_settings(hwnd);
         }
         let _ = win.show();
+        let sf = win.scale_factor().unwrap_or(1.0);
+        let (sw, sh) = platform::screen_size();
+        let x = (sw as f64 / sf - 1240.0) / 2.0;
+        let y = (sh as f64 / sf - 820.0) / 2.0;
+        let _ = win.set_position(LogicalPosition::new(x.max(0.0), y.max(0.0)));
         let _ = win.set_focus();
     }
     if let Some(id) = select {

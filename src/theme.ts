@@ -10,6 +10,7 @@ export const DEFAULT_THEME: Theme = {
   accent: "#0a84ff",
   text: "#ffffff",
   radius: 26,
+  sheen: true,
 };
 
 export const DEFAULT_PERF: Perf = {
@@ -48,13 +49,18 @@ export function widgetVars(theme: Theme, perf: Perf): CSSProperties {
     "--w-accent-soft": rgba(theme.accent, 0.2),
     "--w-text": theme.text,
     "--w-radius": `${theme.radius}px`,
-    "--w-border": theme.mode === "liquid" ? "0.22" : "0.12",
-    "--w-sheen": theme.mode === "liquid" ? "rgba(255,255,255,0.22)" : "transparent",
+    "--w-border":
+      theme.mode === "liquid" ? (theme.sheen ? "0.22" : "0.1") : "0.12",
+    "--w-sheen":
+      theme.sheen && theme.mode === "liquid"
+        ? "rgba(255,255,255,0.22)"
+        : "transparent",
   } as CSSProperties;
 }
 
 export function themeClass(theme: Theme, perf: Perf): string {
   const classes = ["widget-root", `mode-${theme.mode}`, `effects-${perf.effects}`];
+  if (!theme.sheen) classes.push("sheen-off");
   if (!perf.animations) classes.push("no-anim");
   return classes.join(" ");
 }

@@ -21,6 +21,7 @@ export interface Theme {
   accent: string;
   text: string;
   radius: number;
+  sheen: boolean;
 }
 
 export interface Perf {

@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import "./styles.css";
+import "./settings.css";
 import WidgetHost from "./WidgetHost";
 import Gallery from "./Gallery";
 

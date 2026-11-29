@@ -27,6 +27,8 @@ export const api = {
   setWidgetTheme: (id: string, theme: Theme | null) =>
     invoke<void>("set_widget_theme", { id, theme }),
   setPerf: (perf: Perf) => invoke<void>("set_perf", { perf }),
+  alignWidgets: () => invoke<void>("align_widgets"),
+  appMemory: () => invoke<number>("app_memory"),
   openSettings: (widgetId?: string) =>
     invoke<void>("open_settings", { widgetId }),
   hideAll: () => invoke<void>("hide_all"),

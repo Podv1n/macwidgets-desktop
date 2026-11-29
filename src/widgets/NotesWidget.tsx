@@ -6,6 +6,10 @@ export function NotesWidget({ widget }: WidgetProps) {
   const [text, setText] = useState<string>(widget.settings.text ?? "");
   const first = useRef(true);
 
+  const size = ["small", "normal", "large"].includes(widget.settings.fontSize)
+    ? widget.settings.fontSize
+    : "normal";
+
   useEffect(() => {
     if (first.current) {
       first.current = false;
@@ -21,7 +25,7 @@ export function NotesWidget({ widget }: WidgetProps) {
 
   return (
     <textarea
-      className="notes"
+      className={`notes font-${size}`}
       value={text}
       onChange={(e) => setText(e.target.value)}
       placeholder="Заметка…"

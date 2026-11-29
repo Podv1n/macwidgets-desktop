@@ -11,9 +11,9 @@ use windows::Win32::Graphics::Dwm::{
 };
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, GetForegroundWindow, GetShellWindow, GetWindowLongPtrW, IsIconic,
-    SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SW_SHOWNOACTIVATE, WS_EX_TOOLWINDOW,
+    GetClassNameW, GetForegroundWindow, GetShellWindow, GetSystemMetrics, GetWindowLongPtrW,
+    IsIconic, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, SM_CXSCREEN, SM_CYSCREEN,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_SHOWNOACTIVATE, WS_EX_TOOLWINDOW,
 };
 
 const WCA_ACCENT_POLICY: u32 = 19;
@@ -132,6 +132,12 @@ pub fn init_settings(hwnd: HWND) {
             4,
         );
     }
+}
+
+// GetSystemMetrics uses the same DPI awareness as this process, unlike
+// Monitor::size(), which stays physical and breaks centering on scaled Windows.
+pub fn screen_size() -> (i32, i32) {
+    unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) }
 }
 
 fn class_name(hwnd: HWND) -> String {

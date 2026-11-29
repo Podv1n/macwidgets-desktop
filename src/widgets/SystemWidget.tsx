@@ -5,6 +5,8 @@ import type { SystemStats } from "../types";
 import { bytes, rate } from "../format";
 import type { WidgetProps } from "./types";
 
+const DEFAULT_METRICS = ["cpu", "mem", "disk", "net", "battery"];
+
 function Metric({
   label,
   value,
@@ -42,9 +44,17 @@ function Spark({ data }: { data: number[] }) {
   );
 }
 
-export function SystemWidget({ size }: WidgetProps) {
+export function SystemWidget({ widget, size }: WidgetProps) {
   const [stats, setStats] = useState<SystemStats | null>(null);
   const [hist, setHist] = useState<number[]>([]);
+
+  const s = {
+    metrics: DEFAULT_METRICS,
+    showGraph: true,
+    ...(widget.settings ?? {}),
+  };
+  const metrics: string[] = Array.isArray(s.metrics) ? s.metrics : DEFAULT_METRICS;
+  const has = (m: string) => metrics.includes(m);
 
   useEffect(() => {
     let alive = true;
@@ -75,31 +85,35 @@ export function SystemWidget({ size }: WidgetProps) {
 
   return (
     <div className={`sys size-${size}`}>
-      <Metric label="CPU" value={`${Math.round(stats.cpu)}%`} pct={stats.cpu} />
-      <Metric
-        label="Память"
-        value={`${bytes(stats.memUsed)} / ${bytes(stats.memTotal)}`}
-        pct={mem}
-      />
-      {size === "large" && (
-        <>
-          <Metric
-            label="Диск"
-            value={`${bytes(stats.diskUsed)} / ${bytes(stats.diskTotal)}`}
-            pct={disk}
-          />
-          <Spark data={hist} />
-        </>
+      {has("cpu") && (
+        <Metric label="CPU" value={`${Math.round(stats.cpu)}%`} pct={stats.cpu} />
       )}
-      <div className="sys-foot">
-        <span>↓ {rate(stats.netRx)}</span>
-        <span>↑ {rate(stats.netTx)}</span>
-        {stats.battery && (
-          <span>
-            {stats.battery.charging ? "⚡" : "🔋"} {stats.battery.percent}%
-          </span>
-        )}
-      </div>
+      {has("mem") && (
+        <Metric
+          label="Память"
+          value={`${bytes(stats.memUsed)} / ${bytes(stats.memTotal)}`}
+          pct={mem}
+        />
+      )}
+      {has("disk") && (
+        <Metric
+          label="Диск"
+          value={`${bytes(stats.diskUsed)} / ${bytes(stats.diskTotal)}`}
+          pct={disk}
+        />
+      )}
+      {size === "large" && s.showGraph && <Spark data={hist} />}
+      {(has("net") || (has("battery") && stats.battery)) && (
+        <div className="sys-foot">
+          {has("net") && <span>↓ {rate(stats.netRx)}</span>}
+          {has("net") && <span>↑ {rate(stats.netTx)}</span>}
+          {has("battery") && stats.battery && (
+            <span>
+              {stats.battery.charging ? "⚡" : "🔋"} {stats.battery.percent}%
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

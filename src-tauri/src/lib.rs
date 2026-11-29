@@ -115,6 +115,8 @@ pub fn run() {
             commands::set_theme,
             commands::set_widget_theme,
             commands::set_perf,
+            commands::align_widgets,
+            commands::app_memory,
             commands::open_settings,
             commands::hide_all,
             commands::quit_app,

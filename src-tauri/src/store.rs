@@ -14,6 +14,12 @@ pub struct Theme {
     pub accent: String,
     pub text: String,
     pub radius: f64,
+    #[serde(default = "default_true")]
+    pub sheen: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for Theme {
@@ -27,6 +33,7 @@ impl Default for Theme {
             accent: "#0a84ff".into(),
             text: "#ffffff".into(),
             radius: 26.0,
+            sheen: true,
         }
     }
 }
@@ -81,7 +88,7 @@ impl Default for Config {
     fn default() -> Self {
         let mut cfg = Self {
             version: 1,
-            grid: 16.0,
+            grid: 20.0,
             theme: Theme::default(),
             perf: Perf::default(),
             widgets: Vec::new(),
@@ -101,7 +108,7 @@ impl Default for Config {
             id: uuid::Uuid::new_v4().to_string(),
             kind: "weather".into(),
             size: "medium".into(),
-            x: 464.0,
+            x: 300.0,
             y: 80.0,
             w: 360.0,
             h: 180.0,
@@ -121,10 +128,16 @@ pub fn dims(size: &str) -> (f64, f64) {
 }
 
 pub fn load(path: &Path) -> Config {
-    fs::read_to_string(path)
+    let mut cfg: Config = fs::read_to_string(path)
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // The old 16px grid did not divide the 180/360 widget sizes, so widget
+    // edges never lined up on the desktop.
+    if (cfg.grid - 16.0).abs() < f64::EPSILON {
+        cfg.grid = 20.0;
+    }
+    cfg
 }
 
 pub fn save(path: &Path, cfg: &Config) -> Result<(), String> {

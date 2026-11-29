@@ -234,6 +234,40 @@ pub fn set_perf(
     Ok(())
 }
 
+#[tauri::command]
+pub fn align_widgets(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let moved: Vec<(String, f64, f64)> = {
+        let mut cfg = state.config.lock().unwrap();
+        let grid = cfg.grid;
+        cfg.widgets
+            .iter_mut()
+            .map(|w| {
+                w.x = store::snap(w.x, grid);
+                w.y = store::snap(w.y, grid);
+                (w.id.clone(), w.x, w.y)
+            })
+            .collect()
+    };
+    for (id, x, y) in moved {
+        if let Some(win) = app.get_webview_window(&windowing::label(&id)) {
+            let _ = win.set_position(LogicalPosition::new(x, y));
+        }
+    }
+    crate::persist(&app);
+    windowing::emit_config(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn app_memory() -> u64 {
+    let Ok(pid) = sysinfo::get_current_pid() else {
+        return 0;
+    };
+    let mut sys = sysinfo::System::new();
+    sys.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[pid]), false);
+    sys.process(pid).map(|p| p.memory()).unwrap_or(0)
+}
+
 // async: sync commands run on the main thread, where building a WebView2 window
 // blocks the message loop and the window never gets its renderer.
 #[tauri::command]

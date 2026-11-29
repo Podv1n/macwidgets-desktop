@@ -1,54 +1,63 @@
 import type { WidgetKind, WidgetSize } from "./types";
+import type { IconName } from "./icons";
 
 export interface KindMeta {
   name: string;
   desc: string;
   sizes: WidgetSize[];
-  glyph: string;
+  icon: IconName;
+  tone: string;
 }
 
 export const KIND_META: Record<WidgetKind, KindMeta> = {
   clock: {
     name: "Часы",
-    desc: "Время и дата, цифровые или аналоговые",
+    desc: "Время и дата: цифры или стрелки",
     sizes: ["small", "medium", "large"],
-    glyph: "◷",
+    icon: "clock",
+    tone: "clock",
   },
   weather: {
     name: "Погода",
-    desc: "Сейчас и прогноз на 3 дня",
+    desc: "Сейчас и прогноз на 5 дней",
     sizes: ["small", "medium", "large"],
-    glyph: "☁",
+    icon: "cloud",
+    tone: "weather",
   },
   system: {
     name: "Система",
-    desc: "CPU, память, диск, сеть, батарея",
+    desc: "CPU, память, диск, сеть, заряд",
     sizes: ["medium", "large"],
-    glyph: "▤",
+    icon: "gauge",
+    tone: "system",
   },
   notes: {
     name: "Заметки",
     desc: "Быстрые записи прямо на столе",
     sizes: ["small", "medium", "large"],
-    glyph: "✎",
+    icon: "note",
+    tone: "notes",
   },
   calendar: {
     name: "Календарь",
     desc: "Месяц и локальные события",
     sizes: ["medium", "large"],
-    glyph: "▦",
+    icon: "calendar",
+    tone: "calendar",
   },
   photo: {
     name: "Фото",
     desc: "Слайдшоу из выбранной папки",
     sizes: ["small", "medium", "large"],
-    glyph: "▣",
+    icon: "photo",
+    tone: "photo",
   },
   music: {
     name: "Музыка",
-    desc: "Управление текущим плеером Windows",
+    desc: "Управление текущим аудиоплеером Windows",
     sizes: ["medium", "large"],
-    glyph: "♫",
+    icon: "music",
+    tone: "music",
   },
 };
 
