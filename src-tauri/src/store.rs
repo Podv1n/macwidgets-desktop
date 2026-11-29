@@ -155,17 +155,6 @@ pub fn save(path: &Path, cfg: &Config) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-pub fn hex_rgb(hex: &str) -> (u8, u8, u8) {
-    let h = hex.trim_start_matches('#');
-    let slice = if h.len() >= 6 { &h[..6] } else { "141417" };
-    let v = u32::from_str_radix(slice, 16).unwrap_or(0x141417);
-    (
-        ((v >> 16) & 255) as u8,
-        ((v >> 8) & 255) as u8,
-        (v & 255) as u8,
-    )
-}
-
 pub fn effective_theme(cfg: &Config, w: &Widget) -> Theme {
     w.theme_override.clone().unwrap_or_else(|| cfg.theme.clone())
 }
@@ -194,11 +183,5 @@ mod tests {
         assert_eq!(dims("small"), (180.0, 180.0));
         assert_eq!(dims("large"), (360.0, 360.0));
         assert_eq!(dims("medium"), (360.0, 180.0));
-    }
-
-    #[test]
-    fn parses_colors() {
-        assert_eq!(hex_rgb("#0a84ff"), (10, 132, 255));
-        assert_eq!(hex_rgb("bad"), (20, 20, 23));
     }
 }

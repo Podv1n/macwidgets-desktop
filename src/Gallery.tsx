@@ -95,9 +95,6 @@ export default function Gallery({ initialWidget }: { initialWidget?: string }) {
             <Icon name="eye" size={16} />
             Скрыть / показать
           </button>
-          <div className="avatar" title="MacWidgets">
-            <Icon name="person" size={16} />
-          </div>
           <div className="win-controls">
             <button
               title="Свернуть"
@@ -375,7 +372,7 @@ function ThemeTab({ config }: { config: Config }) {
             <div className="preview-caption">
               <span>
                 <Icon name="eye" size={14} />
-                Перетаскивайте виджет для проверки преломления
+                Тяните виджет мышью · двойной клик — в центр
               </span>
               <span className="preview-mode">DIRECTCOMPOSITION · 60 FPS</span>
             </div>

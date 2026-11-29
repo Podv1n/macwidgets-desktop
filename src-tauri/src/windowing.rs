@@ -88,6 +88,10 @@ pub fn resize(app: &AppHandle, w: &Widget) -> Result<(), String> {
     if let Some(win) = app.get_webview_window(&label(&w.id)) {
         win.set_size(LogicalSize::new(w.w, w.h))
             .map_err(|e| e.to_string())?;
+        let cfg = app.state::<AppState>().config.lock().unwrap().clone();
+        if let Some(hwnd) = platform::hwnd_of(&win) {
+            platform::apply_glass(hwnd, &store::effective_theme(&cfg, w));
+        }
     }
     Ok(())
 }

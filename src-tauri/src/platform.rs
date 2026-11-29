@@ -1,56 +1,23 @@
-use crate::store::{hex_rgb, Theme};
+use crate::store::Theme;
 use crate::AppState;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::ffi::c_void;
 use std::sync::atomic::Ordering;
 use tauri::{AppHandle, Manager, WebviewWindow};
-use windows::Win32::Foundation::{BOOL, HWND};
+use windows::Win32::Foundation::{BOOL, HWND, RECT};
 use windows::Win32::Graphics::Dwm::{
-    DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE,
+    DwmEnableBlurBehindWindow, DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE,
+    DWMWA_WINDOW_CORNER_PREFERENCE, DWM_BLURBEHIND, DWM_BB_BLURREGION, DWM_BB_ENABLE,
     DWM_WINDOW_CORNER_PREFERENCE,
 };
-use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, DeleteObject, SetWindowRgn};
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, GetForegroundWindow, GetShellWindow, GetSystemMetrics, GetWindowLongPtrW,
-    IsIconic, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, SM_CXSCREEN, SM_CYSCREEN,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_SHOWNOACTIVATE, WS_EX_TOOLWINDOW,
+    GetClassNameW, GetClientRect, GetForegroundWindow, GetShellWindow, GetSystemMetrics,
+    GetWindowLongPtrW, IsIconic, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE,
+    SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_SHOWNOACTIVATE,
+    WS_EX_TOOLWINDOW,
 };
-
-const WCA_ACCENT_POLICY: u32 = 19;
-const ACCENT_ENABLE_ACRYLICBLURBEHIND: i32 = 4;
-
-#[repr(C)]
-struct AccentPolicy {
-    accent_state: i32,
-    accent_flags: i32,
-    gradient_color: u32,
-    animation_id: i32,
-}
-
-#[repr(C)]
-struct WindowCompositionAttributeData {
-    attribute: u32,
-    data: *mut c_void,
-    size: usize,
-}
-
-// SetWindowCompositionAttribute is undocumented: user32.dll exports it, but the
-// import library does not, so it has to be resolved at runtime.
-type SetWindowCompositionAttributeFn =
-    unsafe extern "system" fn(HWND, *mut WindowCompositionAttributeData) -> i32;
-
-fn set_window_composition_attribute() -> Option<SetWindowCompositionAttributeFn> {
-    static FN: std::sync::OnceLock<Option<SetWindowCompositionAttributeFn>> =
-        std::sync::OnceLock::new();
-    *FN.get_or_init(|| unsafe {
-        let user32 = GetModuleHandleW(windows::core::w!("user32.dll")).ok()?;
-        let proc = GetProcAddress(user32, windows::core::s!("SetWindowCompositionAttribute"))?;
-        Some(std::mem::transmute::<
-            unsafe extern "system" fn() -> isize,
-            SetWindowCompositionAttributeFn,
-        >(proc))
-    })
-}
 
 pub fn hwnd_of(window: &WebviewWindow) -> Option<HWND> {
     let handle = window.window_handle().ok()?;
@@ -78,23 +45,52 @@ pub fn sink(hwnd: HWND) {
 }
 
 pub fn apply_glass(hwnd: HWND, theme: &Theme) {
-    let (r, g, b) = hex_rgb(&theme.bg);
-    let alpha = (theme.bg_opacity.clamp(0.03, 0.98) * 255.0) as u32;
-    let color = (alpha << 24) | ((b as u32) << 16) | ((g as u32) << 8) | (r as u32);
-    let mut policy = AccentPolicy {
-        accent_state: ACCENT_ENABLE_ACRYLICBLURBEHIND,
-        accent_flags: 2,
-        gradient_color: color,
-        animation_id: 0,
-    };
-    let mut data = WindowCompositionAttributeData {
-        attribute: WCA_ACCENT_POLICY,
-        data: &mut policy as *mut AccentPolicy as *mut c_void,
-        size: std::mem::size_of::<AccentPolicy>(),
-    };
+    apply_shape(hwnd, theme.radius);
+}
+
+// Windows rounds windows at its own fixed radius, and the acrylic accent layer
+// ignores window regions, so a theme radius could never show through. Blur
+// behind accepts a region: the blur (and with it the glass silhouette) follows
+// the theme radius, while the CSS layer supplies tint, border and highlight.
+fn apply_shape(hwnd: HWND, radius: f64) {
     unsafe {
-        if let Some(f) = set_window_composition_attribute() {
-            f(hwnd, &mut data);
+        let pref = DWM_WINDOW_CORNER_PREFERENCE(1);
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            &pref as *const _ as *const c_void,
+            std::mem::size_of::<DWM_WINDOW_CORNER_PREFERENCE>() as u32,
+        );
+        let mut rect = RECT::default();
+        if GetClientRect(hwnd, &mut rect).is_err() {
+            return;
+        }
+        let w = rect.right - rect.left;
+        let h = rect.bottom - rect.top;
+        if w <= 0 || h <= 0 {
+            return;
+        }
+        let dpi = GetDpiForWindow(hwnd);
+        let scale = if dpi > 0 { dpi as f64 / 96.0 } else { 1.0 };
+        let d = (radius * scale * 2.0)
+            .clamp(0.0, w.min(h) as f64)
+            .round() as i32;
+
+        let blur = CreateRoundRectRgn(0, 0, w + 1, h + 1, d, d);
+        if !blur.0.is_null() {
+            let bb = DWM_BLURBEHIND {
+                dwFlags: DWM_BB_ENABLE | DWM_BB_BLURREGION,
+                fEnable: BOOL::from(true),
+                hRgnBlur: blur,
+                fTransitionOnMaximized: BOOL::from(false),
+            };
+            let _ = DwmEnableBlurBehindWindow(hwnd, &bb);
+            let _ = DeleteObject(blur);
+        }
+
+        let shape = CreateRoundRectRgn(0, 0, w + 1, h + 1, d, d);
+        if !shape.0.is_null() {
+            let _ = SetWindowRgn(hwnd, shape, BOOL::from(true));
         }
     }
 }
@@ -116,7 +112,6 @@ pub fn init_widget(hwnd: HWND, theme: &Theme) {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW.0 as isize);
     }
-    round_corners(hwnd);
     apply_glass(hwnd, theme);
     sink(hwnd);
 }

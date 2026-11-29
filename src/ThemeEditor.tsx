@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Theme } from "./types";
 import { DEFAULT_PERF, widgetVars } from "./theme";
 import { capitalize } from "./format";
 import { Icon } from "./icons";
-import { RangeField, ToggleRow } from "./controls";
+import { ColorPicker, RangeField, ToggleRow } from "./controls";
 
 export type Backdrop = "cosmos" | "aurora" | "minimal";
 
@@ -16,18 +16,34 @@ function ColorField({
   value: string;
   onChange: (v: string) => void;
 }) {
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <label className="color-field">
+    <div className="color-field">
       <span>{label}</span>
-      <div className="color-input">
-        <input
-          type="color"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        />
+      <button
+        ref={trigger}
+        type="button"
+        className="color-trigger"
+        onClick={() =>
+          setAnchor(
+            anchor ? null : trigger.current!.getBoundingClientRect()
+          )
+        }
+      >
+        <i style={{ background: value }} />
         <code>{value.toUpperCase()}</code>
-      </div>
-    </label>
+      </button>
+      {anchor && (
+        <ColorPicker
+          value={value}
+          anchor={anchor}
+          trigger={trigger.current}
+          onChange={onChange}
+          onClose={() => setAnchor(null)}
+        />
+      )}
+    </div>
   );
 }
 
@@ -94,22 +110,6 @@ export default function ThemeEditor({
           onChange={(v) => set({ bgOpacity: v / 100 })}
         />
         <RangeField
-          label="Размытие (Blur)"
-          min={0}
-          max={60}
-          value={Math.round(value.blur)}
-          suffix=" px"
-          onChange={(blur) => set({ blur })}
-        />
-        <RangeField
-          label="Насыщенность подложки"
-          min={100}
-          max={250}
-          value={Math.round(value.saturate * 100)}
-          suffix="%"
-          onChange={(v) => set({ saturate: v / 100 })}
-        />
-        <RangeField
           label="Скругление углов"
           min={0}
           max={44}
@@ -126,6 +126,10 @@ export default function ThemeEditor({
         checked={value.sheen}
         onChange={(sheen) => set({ sheen })}
       />
+      <p className="settings-hint">
+        Прозрачность, скругление и фаска применяются сразу. Радиус размытия
+        подложки задаёт Windows — он одинаковый для всех виджетов.
+      </p>
     </div>
   );
 }
@@ -137,13 +141,58 @@ export function ThemePreview({
   theme: Theme;
   backdrop: Backdrop;
 }) {
-  const vars = widgetVars(theme, DEFAULT_PERF);
+  // Windows controls the backdrop blur radius, so the preview shows the same
+  // fixed blur instead of the stored (no longer editable) theme values.
+  const vars = widgetVars({ ...theme, blur: 26, saturate: 1.35 }, DEFAULT_PERF);
   const [now, setNow] = useState(new Date());
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const stage = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const drag = useRef<{
+    x: number;
+    y: number;
+    ox: number;
+    oy: number;
+  } | null>(null);
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(t);
   }, []);
+
+  const clamp = (v: number, max: number) => Math.max(-max, Math.min(max, v));
+
+  const follow = (e: React.PointerEvent) => {
+    if (!box.current) return;
+    const r = box.current.getBoundingClientRect();
+    box.current.style.setProperty(
+      "--mx",
+      `${((e.clientX - r.left) / r.width) * 100}%`
+    );
+    box.current.style.setProperty(
+      "--my",
+      `${((e.clientY - r.top) / r.height) * 100}%`
+    );
+  };
+
+  const down = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    drag.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y };
+    follow(e);
+  };
+
+  const move = (e: React.PointerEvent) => {
+    follow(e);
+    if (!drag.current || !stage.current || !box.current) return;
+    const maxX = (stage.current.clientWidth - box.current.offsetWidth) / 2 - 12;
+    const maxY =
+      (stage.current.clientHeight - box.current.offsetHeight) / 2 - 12;
+    setOffset({
+      x: clamp(drag.current.ox + e.clientX - drag.current.x, Math.max(0, maxX)),
+      y: clamp(drag.current.oy + e.clientY - drag.current.y, Math.max(0, maxY)),
+    });
+  };
 
   const time = now.toLocaleTimeString("ru-RU", {
     hour: "2-digit",
@@ -158,13 +207,19 @@ export function ThemePreview({
   );
 
   return (
-    <div className={`preview-stage bg-${backdrop}`}>
-      <div className="preview-stars" />
+    <div ref={stage} className={`preview-stage bg-${backdrop}`}>
+      <div className="preview-art" />
       <div
+        ref={box}
         className={`preview-widget mode-${theme.mode} ${
           theme.sheen ? "" : "sheen-off"
         }`}
-        style={vars}
+        style={{ ...vars, transform: `translate(${offset.x}px, ${offset.y}px)` }}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+        onDoubleClick={() => setOffset({ x: 0, y: 0 })}
       >
         <div className="pv-top">
           <span className="pv-label">
